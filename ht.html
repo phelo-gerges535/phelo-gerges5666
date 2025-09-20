@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>موقع شكاوى</title>
+  <style>
+    :root{--bg:#f6f7fb;--card:#fff;--accent:#2b6cb0;--muted:#666}
+    *{box-sizing:border-box;font-family:Tahoma, Arial, sans-serif}
+    body{margin:0;background:var(--bg);color:#111;padding:20px}
+    .container{max-width:900px;margin:18px auto}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+    h1{margin:0;font-size:22px}
+    .card{background:var(--card);padding:18px;border-radius:10px;box-shadow:0 6px 18px rgba(10,10,10,0.06)}
+    label{display:block;margin-bottom:6px;font-weight:600}
+    input[type=text],textarea{width:100%;padding:10px;border:1px solid #ddd;border-radius:6px;margin-bottom:12px}
+    textarea{min-height:120px;resize:vertical}
+    .row{display:flex;gap:12px}
+    .row .col{flex:1}
+    button{background:var(--accent);color:#fff;border:0;padding:10px 14px;border-radius:8px;cursor:pointer}
+    .link-like{background:transparent;border:0;color:var(--accent);cursor:pointer;text-decoration:underline}
+    .small{font-size:13px;color:var(--muted)}
+    table{width:100%;border-collapse:collapse;margin-top:12px}
+    th,td{padding:8px;border-bottom:1px solid #eee;text-align:right}
+    .actions button{margin-left:6px}
+    footer{margin-top:18px;text-align:center;color:var(--muted);font-size:13px}
+    .danger{background:#d9534f}
+    @media(max-width:600px){.row{flex-direction:column}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>موقع الشكاوى</h1>
+      <div>
+        <button id="goAdmin">دخول كمسؤول</button>
+      </div>
+    </header>
+
+    <!-- صفحة الشكاوى (العميل) -->
+    <section id="complaintPage" class="card">
+      <h2>تقديم شكوى</h2>
+      <p class="small">اكتب اسمك ورقم التليفون والشكوى، ثم اضغط 'إرسال'.</p>
+      <form id="complaintForm">
+        <div class="row">
+          <div class="col">
+            <label for="name">الاسم</label>
+            <input type="text" id="name" required placeholder="اكتب الاسم">
+          </div>
+          <div class="col">
+            <label for="phone">رقم التليفون</label>
+            <input type="text" id="phone" required placeholder="مثال: 010XXXXXXXX">
+          </div>
+        </div>
+        <label for="message">الشكوى</label>
+        <textarea id="message" required placeholder="اكتب الشكوى هنا..."></textarea>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button type="submit">إرسال الشكوى</button>
+          <button type="button" class="link-like" id="clearForm">مسح الحقول</button>
+        </div>
+        <p id="formNote" class="small" style="margin-top:8px"></p>
+      </form>
+    </section>
+
+    <!-- صفحة الادمن -->
+    <section id="adminSection" class="card" style="display:none;margin-top:18px">
+      <h2>لوحة تحكم الادمن</h2>
+      <p class="small">قائمة الشكاوى الواردة. لك إمكانية حذف أي شكوى.</p>
+      <div style="margin-top:12px">
+        <button id="logout">خروج</button>
+        <button id="exportCSV">تصدير CSV</button>
+      </div>
+      <table id="complaintsTable" style="margin-top:12px">
+        <thead>
+          <tr><th>الاسم</th><th>التليفون</th><th>الشكوى</th><th>تاريخ الإرسال</th><th>إجراءات</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <!-- نافذة تسجيل دخول بسيطة -->
+    <div id="loginModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);align-items:center;justify-content:center">
+      <div class="card" style="max-width:420px;margin:auto;direction:rtl">
+        <h3>دخول الادمن</h3>
+        <p class="small">ادخل كلمة المرور للوصول إلى لوحة الادمن.</p>
+        <input type="password" id="adminPass" placeholder="كلمة المرور">
+        <div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end">
+          <button id="adminLoginBtn">دخول</button>
+          <button id="cancelLogin" class="link-like">إلغاء</button>
+        </div>
+        <p class="small" id="loginMsg" style="margin-top:8px;color:#d9534f"></p>
+      </div>
+    </div>
+
+    <footer>© موقع_الشكاوي_PHELO_GERGES</footer>
+  </div>
+
+  <script>
+    // ملاحظة مهمة: في النسخة الحالية يتم حفظ البيانات في متصفح (localStorage) - ليست آمنة للتطبيقات الحقيقية.
+    // كلمة مرور الادمن المطلوبة حسب طلبك: P1234
+    const ADMIN_PASSWORD = 'P1234';
+
+    // عناصر DOM
+    const complaintForm = document.getElementById('complaintForm');
+    const nameInput = document.getElementById('name');
+    const phoneInput = document.getElementById('phone');
+    const messageInput = document.getElementById('message');
+    const formNote = document.getElementById('formNote');
+    const clearFormBtn = document.getElementById('clearForm');
+
+    const goAdmin = document.getElementById('goAdmin');
+    const loginModal = document.getElementById('loginModal');
+    const adminPass = document.getElementById('adminPass');
+    const adminLoginBtn = document.getElementById('adminLoginBtn');
+    const cancelLogin = document.getElementById('cancelLogin');
+    const loginMsg = document.getElementById('loginMsg');
+
+    const adminSection = document.getElementById('adminSection');
+    const complaintsTableBody = document.querySelector('#complaintsTable tbody');
+    const logoutBtn = document.getElementById('logout');
+    const exportCSV = document.getElementById('exportCSV');
+
+    // تخزين وجلب
+    function getComplaints(){
+      try{
+        return JSON.parse(localStorage.getItem('complaints_v1') || '[]');
+      }catch(e){return []}
+    }
+    function saveComplaints(list){
+      localStorage.setItem('complaints_v1', JSON.stringify(list));
+    }
+
+    // عرض الشكاوى في جدول الادمن
+    function renderComplaints(){
+      const list = getComplaints();
+      complaintsTableBody.innerHTML = '';
+      if(list.length === 0){
+        complaintsTableBody.innerHTML = '<tr><td colspan="5" class="small">لا توجد شكاوى بعد</td></tr>';
+        return;
+      }
+      list.forEach((c, idx) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${escapeHtml(c.name)}</td><td>${escapeHtml(c.phone)}</td><td>${escapeHtml(c.message)}</td><td>${new Date(c.ts).toLocaleString('ar-EG')}</td><td class="actions"><button data-idx="${idx}" class="danger">حذف</button></td>`;
+        complaintsTableBody.appendChild(tr);
+      });
+      // أضف مستمع للحذف
+      complaintsTableBody.querySelectorAll('button[data-idx]').forEach(btn=>{
+        btn.addEventListener('click', ()=>{
+          const i = Number(btn.getAttribute('data-idx'));
+          if(confirm('هل تريد حذف هذه الشكوى؟')){
+            const arr = getComplaints(); arr.splice(i,1); saveComplaints(arr); renderComplaints();
+          }
+        });
+      });
+    }
+
+    // منع XSS بسيط
+    function escapeHtml(str){
+      return String(str).replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"})[s]);
+    }
+
+    // إرسال الشكوى
+    complaintForm.addEventListener('submit', (e)=>{
+      e.preventDefault();
+      const name = nameInput.value.trim();
+      const phone = phoneInput.value.trim();
+      const message = messageInput.value.trim();
+      if(!name || !phone || !message){ formNote.textContent = 'يرجى ملء جميع الحقول.'; return; }
+      const list = getComplaints();
+      list.unshift({name,phone,message,ts:Date.now()});
+      saveComplaints(list);
+      formNote.style.color='green'; formNote.textContent = 'تم استلام الشكوى. شكراً لكم.';
+      complaintForm.reset();
+      setTimeout(()=>formNote.textContent='','3000');
+    });
+
+    clearFormBtn.addEventListener('click', ()=> complaintForm.reset() );
+
+    // فتح مودال الدخول
+    goAdmin.addEventListener('click', ()=>{ loginModal.style.display='flex'; adminPass.value=''; loginMsg.textContent=''; adminPass.focus(); });
+    cancelLogin.addEventListener('click', ()=>{ loginModal.style.display='none'; });
+
+    // تحقق من كلمة المرور
+    adminLoginBtn.addEventListener('click', ()=>{
+      const val = adminPass.value;
+      if(val === ADMIN_PASSWORD){
+        loginModal.style.display='none';
+        showAdmin();
+      } else {
+        loginMsg.textContent = 'كلمة المرور خاطئة.';
+      }
+    });
+
+    function showAdmin(){
+      document.getElementById('complaintPage').style.display='none';
+      adminSection.style.display='block';
+      renderComplaints();
+    }
+
+    logoutBtn.addEventListener('click', ()=>{
+      adminSection.style.display='none';
+      document.getElementById('complaintPage').style.display='block';
+    });
+
+    // تصدير CSV
+    exportCSV.addEventListener('click', ()=>{
+      const list = getComplaints();
+      if(list.length===0){ alert('لا توجد بيانات للتصدير'); return; }
+      const rows = [['الاسم','التليفون','الشكوى','تاريخ']].concat(list.map(r=>[r.name,r.phone,r.message,new Date(r.ts).toLocaleString('ar-EG')]));
+      const csv = rows.map(r=>r.map(cell=>`"${String(cell).replace(/"/g,'""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv],{type:'text/csv;charset=utf-8;'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'complaints.csv'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    });
+
+    // عند التحميل، لو الهاش #admin نحاول فتح مودال الادمن تلقائياً
+    window.addEventListener('load', ()=>{
+      if(location.hash === '#admin') loginModal.style.display='flex';
+    });
+  </script>
+</body>
+</html>
